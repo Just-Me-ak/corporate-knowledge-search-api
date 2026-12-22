@@ -1,0 +1,17 @@
+# Источники данных (альтернатива добавлению через админку: python -m app.cli seed config/sources.yaml).
+# Под новую организацию меняется только этот файл или настройки в админке.
+sources:
+  - name: "Раздел для студентов"
+    kind: website
+    config:
+      start_urls:
+        - "https://www.example.org/students/"
+      stay_in_section: true      # не выходить за пределы раздела; файлы по ссылкам скачиваются
+      exclude_patterns:
+        - "\\?print="
+      max_pages: 300
+      max_files: 500
+      max_depth: 3
+
+  - name: "Загруженные документы"
+    kind: upload
