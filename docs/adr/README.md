@@ -16,6 +16,7 @@
 | [0012. Контекст и расчёты](0012-conversation-calculations.md) | Предложено |
 | [0013. Python и FastAPI](0013-backend.md) | Выбрано для первой реализации |
 | [0014. React и TypeScript](0014-admin.md) | Принято, доступен граф связей документов |
+| [0015. Границы модулей, идентичность и публикация](0015-catalog-boundaries.md) | Объём уточнён, проект к реализации |
 
 [Проект архитектуры](../architecture.md) описывает общую модель. У решений сохраняем контекст, рассмотренные варианты, последствия и условие пересмотра. Принятое решение при пересмотре связываем с новым ADR. [Рекомендации AWS по ведению ADR](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html).
 
