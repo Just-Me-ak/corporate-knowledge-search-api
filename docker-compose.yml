@@ -5,6 +5,7 @@ x-app: &app
     DATABASE_URL: postgresql://kb:kb@postgres:5432/kb
     REDIS_URL: redis://redis:6379/0
     API_URL: http://api:8000
+    RAG_ENABLED: ${RAG_ENABLED:-true}
   volumes:
     - appdata:/data
     - ./config:/srv/config:ro
@@ -58,7 +59,20 @@ services:
     image: ollama/ollama:latest
     environment:
       OLLAMA_HOST: ollama:11434
-    entrypoint: ["/bin/sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull ${EMBED_MODEL:-bge-m3} && ollama pull ${LLM_MODEL:-qwen2.5:7b-instruct}"]
+      RAG_ENABLED: ${RAG_ENABLED:-true}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b-instruct}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        ollama pull "$${EMBED_MODEL}"
+        case "$$(printf '%s' "$${RAG_ENABLED}" | tr '[:upper:]' '[:lower:]')" in
+          true|1|yes|on|t|y) ollama pull "$${LLM_MODEL}" ;;
+          false|0|no|off|f|n) exit 0 ;;
+          *) echo "Invalid RAG_ENABLED" >&2; exit 1 ;;
+        esac
     depends_on: [ollama]
     profiles: ["local-llm"]
 
@@ -75,6 +89,7 @@ services:
   mcp:
     <<: *app
     command: python -m app.mcp_server
+    profiles: ["legacy-mcp"]
     ports:
       - "8001:8001"
 

@@ -80,18 +80,36 @@ def detect_type(title: str, header: str, url: str, is_page: bool = False) -> str
     return "page" if url.startswith("http") and not re.search(r"\.(pdf|docx|txt)(\?|$)", url, re.I) else "file"
 
 
+# Перенос строки внутри ссылки допустим. Пункт, новое предложение или
+# самостоятельное действие отделяют ссылки на разные документы.
+CLAUSE_BREAK = re.compile(
+    r"\n\s*\d+(?:\.\d+)*[.)]\s+|\n\s*\n|;|(?<!\bг)\.\s+(?=[А-ЯЁA-Z])"
+    r"|(?:,\s*(?:(?:а|и)\s+)?|\s+(?:а|и)\s+)(?=(?i:признать\s+утратившим|внести\s+(?:следующие\s+)?изменени))"
+)
+BEFORE_NUMBER = re.compile(DATE_ANY + r"\s*(?:г(?:ода|\.)?)?\s*$", re.I)
+AFTER_NUMBER = re.compile(r"^\s*(?:от\s+)?" + DATE_ANY, re.I)
+
+
 def _find_relations(text: str) -> list[tuple[str, str, date | None]]:
-    """Ищет номера документов в окне после «утратившим силу» / «внести изменения»."""
+    """Связываем действие только с номерами внутри того же пункта."""
     found: list[tuple[str, str, date | None]] = []
-    for relation, rx in (("revokes", REVOKE_RE), ("amends", AMEND_RE)):
-        for m in rx.finditer(text):
-            # «Признать утратившим силу приказ от 01.02.2024 № 15» — номер может стоять
-            # как после, так и перед фразой, поэтому смотрим окно в обе стороны
-            window = text[max(0, m.start() - 200): m.end() + 300]
-            for nm in re.finditer(NUMBER, window):
-                around = window[max(0, nm.start() - 40): nm.end() + 40]
-                found.append((relation, normalize_number(nm.group(1)), parse_date(around)))
-    # убираем дубликаты, сохраняя порядок
+    for clause in CLAUSE_BREAK.split(text):
+        revokes = REVOKE_RE.search(clause)
+        amends = AMEND_RE.search(clause)
+        if re.search(r"\bне\s+(?:признать|признавать|внести|вносить|утратившим)", clause, re.I):
+            continue
+        action = revokes or amends
+        if action is None or (revokes and amends):
+            continue  # нет действия или неоднозначная формулировка
+        relation = "revokes" if revokes else "amends"
+        for nm in re.finditer(NUMBER, clause):
+            if nm.end() < action.start() - 200 or nm.start() > action.end() + 300:
+                continue
+            before = BEFORE_NUMBER.search(clause[max(0, nm.start() - 48):nm.start()])
+            after = AFTER_NUMBER.match(clause[nm.end():nm.end() + 48])
+            date_match = before or after
+            ref_date = _to_date(date_match.groups()) if date_match else None
+            found.append((relation, normalize_number(nm.group(1)), ref_date))
     return list(dict.fromkeys(found))
 
 

@@ -103,7 +103,10 @@ function renderSearch(question: string, results: SearchResult[], qa: QueryAnalys
 
 export async function playgroundView(root: HTMLElement, params: URLSearchParams): Promise<void> {
   const input = h("input", { type: "text", value: params.get("q") ?? "", placeholder: "Например: сколько стоит обучение в бакалавриате" });
-  const kind = h("select", {}, h("option", { value: "ask" }, "Ответ с проверкой цитат"), h("option", { value: "search" }, "Только поиск документов"));
+  const { rag_enabled: ragEnabled } = await api<{ rag_enabled: boolean }>("/capabilities");
+  const kind = h("select", { disabled: !ragEnabled },
+    ragEnabled && h("option", { value: "ask" }, "Ответ с проверкой цитат"),
+    h("option", { value: "search" }, "Только поиск документов"));
   const mode = h("select", {},
     h("option", { value: "hybrid" }, "Гибридный поиск"),
     h("option", { value: "vector" }, "Только векторный"),
@@ -147,6 +150,7 @@ export async function playgroundView(root: HTMLElement, params: URLSearchParams)
     h("div", { class: "ask-box" }, input, button),
     h("div", { class: "options" },
       kind, mode,
+      !ragEnabled && h("span", { class: "muted" }, "Генерация ответов отключена"),
       h("label", { class: "check" }, analyze, "Понимать запрос"),
       h("label", { class: "check" }, current, "Только действующие"),
     ),

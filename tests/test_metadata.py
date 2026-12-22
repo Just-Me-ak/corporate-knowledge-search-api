@@ -25,11 +25,33 @@ def test_order_number_and_date():
 
 def test_relations():
     meta = extract_metadata("Приказ о сроках ГИА", ORDER, "https://x.org/a.pdf")
-    revokes = {(n, d) for r, n, d in meta.relations if r == "revokes"}
-    amends = {n for r, n, _ in meta.relations if r == "amends"}
-    assert ("0433/о", date(2025, 3, 14)) in revokes
-    assert "101/о" in amends
-    assert all(n != "0512/о" for _, n, _ in meta.relations)
+    assert meta.relations == [
+        ("revokes", "0433/о", date(2025, 3, 14)),
+        ("amends", "101/о", date(2026, 2, 1)),
+    ]
+
+
+def test_different_actions_in_one_sentence():
+    text = "Приказ № 90. Признать утратившим силу приказ № 5, а внести изменения в приказ № 6."
+    meta = extract_metadata("Приказ", text, "order.pdf")
+    assert meta.relations == [("revokes", "5", None), ("amends", "6", None)]
+
+
+def test_list_of_references_with_separate_dates():
+    text = ("Приказ № 90. Признать утратившими силу приказы от 01.02.2023 № 1 "
+            "и от 03.04.2024 № 2. Приказ № 3 оставить без изменения.")
+    meta = extract_metadata("Приказ", text, "order.pdf")
+    assert meta.relations == [
+        ("revokes", "1", date(2023, 2, 1)),
+        ("revokes", "2", date(2024, 4, 3)),
+    ]
+
+
+def test_reference_before_action_and_negation():
+    text = ("Приказ № 90. Приказ № 17 от 12.01.2025 признать утратившим силу. "
+            "Приказ № 21 не признавать утратившим силу.")
+    meta = extract_metadata("Приказ", text, "order.pdf")
+    assert meta.relations == [("revokes", "17", date(2025, 1, 12))]
 
 
 def test_textual_date():

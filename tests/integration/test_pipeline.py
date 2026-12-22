@@ -63,6 +63,20 @@ async def test_revoked_document_leaves_current_search(clean, embedder, source_id
         assert await search_documents(clean, embedder, "стоимость обучения", SearchFilters(), mode=mode)
 
 
+async def test_amendment_is_not_revocation(clean, embedder, source_id):
+    revoked = await add(clean, embedder, source_id, "a", "Приказ о закупках",
+                        f"Приказ от 01.03.2025 № 15. {FILLER}")
+    amended = await add(clean, embedder, source_id, "b", "Приказ о поставках",
+                        f"Приказ от 05.03.2025 № 17. {FILLER}")
+    await add(clean, embedder, source_id, "c", "Приказ об изменениях",
+              f"Приказ от 12.05.2025 № 33. {FILLER}\n"
+              "1. Признать утратившим силу приказ от 01.03.2025 № 15.\n"
+              "2. Внести изменения в приказ от 05.03.2025 № 17.")
+    await resolve_statuses(clean)
+    assert (await doc(clean, revoked))["status"] == "revoked"
+    assert (await doc(clean, amended))["status"] == "active"
+
+
 async def test_new_edition_supersedes_old(clean, embedder, source_id):
     t = "Прейскурант стоимости обучения по программам бакалавриата на {} учебный год"
     old = await add(clean, embedder, source_id, "pr25", t.format("2025/2026"),

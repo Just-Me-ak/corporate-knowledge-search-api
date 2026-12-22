@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from app.answer import answer_question, apply_analysis
+from app.answer import RagDisabled, answer_question, apply_analysis
 from app.config import get_settings
 from app.db import get_pool, init_db
 from app.evaluation import run_evaluation
@@ -166,6 +166,16 @@ async def health(p=Depends(pool)):
     return {"status": "ok"}
 
 
+class Capabilities(BaseModel):
+    rag_enabled: bool
+
+
+@public.get("/capabilities")
+async def capabilities() -> Capabilities:
+    """Настройки функций установки. Доступность модели здесь не проверяется."""
+    return Capabilities(rag_enabled=settings.rag_enabled)
+
+
 @public.post("/search")
 async def search(body: SearchIn, p=Depends(pool)):
     filters = SearchFilters(body.only_current, body.date_from, body.source_ids, body.prefer_types)
@@ -177,12 +187,15 @@ async def search(body: SearchIn, p=Depends(pool)):
     return {"results": results, "query_analysis": qa.as_dict() if qa else None}
 
 
-@public.post("/ask")
+@public.post("/ask", responses={403: {"description": "Генерация ответов отключена в этой установке"}})
 async def ask(body: AskIn, p=Depends(pool)):
     filters = SearchFilters(body.only_current, body.date_from, None, body.prefer_types)
     history = [m.model_dump() for m in body.history]
-    return await answer_question(p, body.question, filters, history=history, analyze=body.analyze,
-                                 channel=body.channel)
+    try:
+        return await answer_question(p, body.question, filters, history=history, analyze=body.analyze,
+                                     channel=body.channel)
+    except RagDisabled as exc:
+        raise HTTPException(403, str(exc)) from exc
 
 
 @public.post("/feedback", status_code=204)

@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     chunk_size: int = 1200
     chunk_overlap: int = 200
     search_candidates: int = 40
+    rag_enabled: bool = True
     answer_top_docs: int = 5
     # разбор запроса моделью: auto — только для уточняющих вопросов в диалоге, always, off
     query_analysis: str = "auto"

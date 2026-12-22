@@ -58,7 +58,8 @@ function renderSearch(question, results, qa, ms, marked, onlyCurrent) {
 }
 export async function playgroundView(root, params) {
     const input = h("input", { type: "text", value: params.get("q") ?? "", placeholder: "Например: сколько стоит обучение в бакалавриате" });
-    const kind = h("select", {}, h("option", { value: "ask" }, "Ответ с проверкой цитат"), h("option", { value: "search" }, "Только поиск документов"));
+    const { rag_enabled: ragEnabled } = await api("/capabilities");
+    const kind = h("select", { disabled: !ragEnabled }, ragEnabled && h("option", { value: "ask" }, "Ответ с проверкой цитат"), h("option", { value: "search" }, "Только поиск документов"));
     const mode = h("select", {}, h("option", { value: "hybrid" }, "Гибридный поиск"), h("option", { value: "vector" }, "Только векторный"), h("option", { value: "fts" }, "Только полнотекстовый"));
     const analyze = h("input", { type: "checkbox", checked: true });
     const current = h("input", { type: "checkbox", checked: true });
@@ -97,7 +98,7 @@ export async function playgroundView(root, params) {
             button.disabled = false;
         }
     };
-    const form = h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); void run(); } }, h("div", { class: "ask-box" }, input, button), h("div", { class: "options" }, kind, mode, h("label", { class: "check" }, analyze, "Понимать запрос"), h("label", { class: "check" }, current, "Только действующие")));
+    const form = h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); void run(); } }, h("div", { class: "ask-box" }, input, button), h("div", { class: "options" }, kind, mode, !ragEnabled && h("span", { class: "muted" }, "Генерация ответов отключена"), h("label", { class: "check" }, analyze, "Понимать запрос"), h("label", { class: "check" }, current, "Только действующие")));
     sync();
     mount(root, h("div", { class: "head" }, h("div", {}, h("h1", {}, "Проверка поиска"), h("p", {}, "Задайте вопрос так, как его задаст сотрудник. Видно, как система поняла запрос, что нашла и что подтвердилось цитатами. Отмечайте правильные документы — так собирается эталонный набор для оценки качества."))), h("div", { class: "stack" }, form, out));
     input.focus();

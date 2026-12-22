@@ -126,8 +126,9 @@ def needs_llm(question: str, history: list[dict] | None) -> bool:
 
 async def analyze_query(question: str, history: list[dict] | None = None) -> QueryAnalysis:
     rules = analyze_rules(question)
-    mode = get_settings().query_analysis
-    if mode == "off" or (mode == "auto" and not needs_llm(question, history)):
+    settings = get_settings()
+    mode = settings.query_analysis
+    if not settings.rag_enabled or mode == "off" or (mode == "auto" and not needs_llm(question, history)):
         return rules
     try:
         raw = await get_chat().complete(

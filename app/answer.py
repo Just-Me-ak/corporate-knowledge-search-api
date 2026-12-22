@@ -1,13 +1,7 @@
 """Генерация ответа с проверяемыми цитатами.
 
-Модель возвращает не свободный текст, а список утверждений в JSON: текст утверждения,
-номер источника и дословную цитату из него. Код проверяет, что цитата действительно
-содержится в источнике; утверждения без подтверждения отбрасываются.
-Так защита от выдумок обеспечивается кодом, а не только инструкцией в промпте,
-и не зависит от того, насколько хорошо конкретная модель следует указаниям.
-
-Побочный результат — метрика «доля подтверждённых утверждений», которая считается
-автоматически для каждого ответа."""
+Проверяем совпадение цитаты с текстом источника, включая приближённое совпадение.
+Смысловую связь между утверждением и цитатой нужно оценивать отдельно."""
 
 import json
 import logging
@@ -40,6 +34,10 @@ SYSTEM_PROMPT = """Ты — ассистент корпоративной баз
 
 MIN_QUOTE_WORDS = 3
 TOKEN_MATCH_THRESHOLD = 0.85
+
+
+class RagDisabled(RuntimeError):
+    """Администратор отключил генерацию ответов для этой установки."""
 
 
 def _normalize(text: str) -> str:
@@ -141,7 +139,7 @@ def apply_analysis(filters: SearchFilters | None, qa: QueryAnalysis) -> SearchFi
     """Явные фильтры клиента важнее выведенных из запроса."""
     f = filters or SearchFilters()
     return SearchFilters(
-        only_current=f.only_current and qa.only_current,
+        only_current=f.only_current if filters is not None else qa.only_current,
         date_from=f.date_from or qa.date_from,
         source_ids=f.source_ids,
         prefer_types=f.prefer_types or qa.doc_types or None,
@@ -200,6 +198,8 @@ async def answer_question(
     log_query: bool = True,
 ) -> dict:
     s = get_settings()
+    if not s.rag_enabled:
+        raise RagDisabled("Генерация ответов отключена. Используйте /search.")
     started = time.perf_counter()
     qa = await analyze_query(question, history) if analyze else QueryAnalysis(query=question, source="none")
     filters = apply_analysis(filters, qa)
