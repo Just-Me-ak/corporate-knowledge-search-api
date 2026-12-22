@@ -41,9 +41,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: npm ci
       - name: Проверка типов и сборка админки
-        working-directory: admin
-        run: npx -y -p typescript@5 tsc -p tsconfig.json
+        run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
       - name: Скомпилированная админка совпадает с исходниками
         run: git diff --exit-code admin/dist
 

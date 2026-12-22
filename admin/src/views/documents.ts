@@ -140,6 +140,7 @@ export async function documentView(root: HTMLElement, id: string): Promise<void>
       stamp(d, true),
     ),
     h("div", { class: "row", style: "margin-bottom:22px" },
+      h("a", { class: "btn", href: `#/graph?doc=${d.id}` }, "Граф связей"),
       h("a", { class: "btn", href: original, target: "_blank", rel: "noopener" }, "Открыть оригинал"),
       h("button", { onclick: () => void act(() => api(`/documents/${id}/reindex`, { method: "POST" }), "Документ поставлен на переиндексацию") }, "Переиндексировать"),
       d.excluded

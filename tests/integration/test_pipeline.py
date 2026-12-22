@@ -2,6 +2,7 @@ from collections import Counter
 
 import pytest
 
+from app.api import get_document, graph_documents
 from app.ingestion.indexer import SyncBusy, _mark_missing, index_item, recover_stale_runs, start_run
 from app.ingestion.versions import resolve_statuses
 from app.search import SearchFilters, search_documents
@@ -61,6 +62,25 @@ async def test_revoked_document_leaves_current_search(clean, embedder, source_id
     assert {d["document_id"] for d in everything} == {old, new}
     for mode in ("fts", "vector"):
         assert await search_documents(clean, embedder, "стоимость обучения", SearchFilters(), mode=mode)
+
+
+async def test_graph_document_selection_and_projection(clean, embedder, source_id):
+    assert await graph_documents(q="", p=clean) == []
+    target = await add(clean, embedder, source_id, "a", "Приказ о закупках",
+                       f"Приказ от 01.03.2025 № 15. {FILLER}")
+    root = await add(clean, embedder, source_id, "b", "Изменения",
+                     f"Приказ от 12.05.2025 № 33. {FILLER}\n"
+                     "1. Признать утратившим силу приказ от 01.03.2025 № 15.\n"
+                     "2. Внести изменения в приказ от 05.03.2025 № 17.")
+    await resolve_statuses(clean)
+    rows = await graph_documents(q="", p=clean)
+    assert [(r["id"], r["links"]) for r in rows] == [(root, 2), (target, 1)]
+    assert (await graph_documents(q=" ЗАКУПК ", p=clean))[0]["id"] == target
+    assert await graph_documents(q="%", p=clean) == []
+    node = await get_document(root, p=clean, compact=True)
+    assert "text" not in node and "text" in await get_document(root, p=clean)
+    assert {r["target_document_id"] for r in node["relations"]} == {target, None}
+    assert (await get_document(target, p=clean, compact=True))["referenced_by"][0]["id"] == root
 
 
 async def test_amendment_is_not_revocation(clean, embedder, source_id):

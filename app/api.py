@@ -471,11 +471,38 @@ async def list_documents(
     return {"items": items, "total": total}
 
 
-@admin.get("/documents/{doc_id}")
-async def get_document(doc_id: int, p=Depends(pool)):
+@admin.get("/graph/documents")
+async def graph_documents(q: str = Query("", max_length=200), p=Depends(pool)):
+    """Подборка начальных узлов. Считаем и входящие, и несопоставленные ссылки."""
     async with p.connection() as conn:
         cur = await conn.execute(
-            """SELECT d.*, s.name AS source_name, n.title AS superseded_by_title,
+            """WITH endpoints AS (
+                   SELECT document_id AS id FROM doc_relations
+                   UNION ALL SELECT target_document_id FROM doc_relations WHERE target_document_id IS NOT NULL
+                   UNION ALL SELECT id FROM documents WHERE superseded_by IS NOT NULL
+                   UNION ALL SELECT superseded_by FROM documents WHERE superseded_by IS NOT NULL
+               ), counts AS (
+                   SELECT id, count(*) AS links FROM endpoints GROUP BY id
+               )
+               SELECT d.id, d.title, d.doc_number, coalesce(c.links, 0) AS links
+               FROM documents d LEFT JOIN counts c USING (id)
+               WHERE %(q)s = '' OR d.id::text = %(q)s
+                  OR strpos(lower(d.title), lower(%(q)s)) > 0
+                  OR strpos(lower(d.doc_number), lower(%(q)s)) > 0
+               ORDER BY (d.id::text = %(q)s) DESC, links DESC, d.id DESC LIMIT 20""",
+            {"q": q.strip()},
+        )
+        return await cur.fetchall()
+
+
+@admin.get("/documents/{doc_id}")
+async def get_document(doc_id: int, p=Depends(pool), compact: bool = False):
+    # При просмотре графа не передаём текст и служебные поля документа.
+    fields = ("d.id, d.title, d.doc_number, d.doc_date, d.doc_type, d.source_id, d.superseded_by"
+              if compact else "d.*")
+    async with p.connection() as conn:
+        cur = await conn.execute(
+            f"""SELECT {fields}, s.name AS source_name, n.title AS superseded_by_title,
                       (SELECT count(*) FROM chunks c WHERE c.document_id = d.id) AS chunks
                FROM documents d
                LEFT JOIN sources s ON s.id = d.source_id
@@ -489,14 +516,14 @@ async def get_document(doc_id: int, p=Depends(pool)):
         cur = await conn.execute(
             """SELECT r.relation, r.target_number, r.target_date, r.target_document_id, t.title AS target_title
                FROM doc_relations r LEFT JOIN documents t ON t.id = r.target_document_id
-               WHERE r.document_id = %s""",
+               WHERE r.document_id = %s ORDER BY r.relation, r.target_number, r.target_date""",
             (doc_id,),
         )
         doc["relations"] = await cur.fetchall()
         cur = await conn.execute(
             """SELECT s.id, s.title, s.doc_number, s.doc_date, r.relation
                FROM doc_relations r JOIN documents s ON s.id = r.document_id
-               WHERE r.target_document_id = %s""",
+               WHERE r.target_document_id = %s ORDER BY s.id, r.relation""",
             (doc_id,),
         )
         doc["referenced_by"] = await cur.fetchall()

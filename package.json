@@ -1,0 +1,19 @@
+{
+  "name": "kb-search-admin",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p admin/tsconfig.json && esbuild admin/src/graph.tsx --bundle --jsx=automatic --format=esm --target=es2020 --external:./api.js --external:./format.js --minify --legal-comments=eof --outfile=admin/dist/graph.js",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

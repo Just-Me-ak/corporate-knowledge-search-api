@@ -14,6 +14,7 @@ const NAV: [string, string][] = [
   ["#/", "Обзор"],
   ["#/sources", "Источники"],
   ["#/documents", "Документы"],
+  ["#/graph", "Граф связей"],
   ["#/runs", "Обновления"],
   ["#/queries", "Вопросы"],
   ["#/search", "Проверка поиска"],
@@ -43,8 +44,8 @@ function loginScreen(): void {
         await api("/auth/check", { token: token.value });
         setToken(token.value);
         authed = true;
-        location.hash = "#/";
-        void route();
+        if (location.hash === "#/login") location.hash = "#/";
+        else void route();
       } catch (ex) {
         err.textContent = ex instanceof ApiError && ex.status === 401 ? "Токен не подходит. Он задан в .env в строке ADMIN_TOKEN." : String((ex as Error).message);
         err.hidden = false;
@@ -102,7 +103,10 @@ async function route(): Promise<void> {
   try {
     const doc = path.match(/^\/documents\/(\d+)$/);
     if (path === "/") cleanup = await dashboardView(view);
-    else if (path === "/sources") cleanup = await sourcesView(view);
+    else if (path === "/graph") {
+      const { graphView } = await import("./graph.js");
+      if (view.isConnected) cleanup = graphView(view, params);
+    } else if (path === "/sources") cleanup = await sourcesView(view);
     else if (doc) cleanup = await documentView(view, doc[1]);
     else if (path === "/documents") cleanup = await documentsView(view, params);
     else if (path === "/runs") cleanup = await runsView(view);
